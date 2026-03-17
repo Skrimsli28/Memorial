@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Mémorial interactif</title>
+
+<style>
+body{
+margin:0;
+overflow:hidden;
+background:#eaeaea;
+font-family:Arial;
+}
+
+/* panneau info */
+
+#info{
+position:absolute;
+bottom:20px;
+left:20px;
+background:white;
+padding:10px 15px;
+border-radius:8px;
+box-shadow:0 5px 20px rgba(0,0,0,0.2);
+display:none;
+}
+
+</style>
+
+</head>
+
+<body>
+
+<div id="info"></div>
+
+<script type="importmap">
+{
+"imports": {
+"three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+"three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+}
+}
+</script>
+
+<script type="module">
+
+import * as THREE from "three";
+import {GLTFLoader} from "three/addons/loaders/GLTFLoader.js";
+import {DRACOLoader} from "three/addons/loaders/DRACOLoader.js";
+import {OrbitControls} from "three/addons/controls/OrbitControls.js";
+
+/* SCENE */
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xeaeaea);
+
+/* CAMERA */
+
+const camera = new THREE.PerspectiveCamera(
+60,
+window.innerWidth/window.innerHeight,
+0.1,
+100
+);
+
+camera.position.set(5,3,6);
+
+/* RENDERER */
+
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(window.innerWidth,window.innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMappingExposure = 1.5;
+
+document.body.appendChild(renderer.domElement);
+
+/* CONTROLS */
+
+const controls = new OrbitControls(camera,renderer.domElement);
+controls.enableDamping = true;
+
+/* LUMIERE MUSEE */
+
+scene.add(new THREE.AmbientLight(0xffffff,1.8));
+
+const l1 = new THREE.DirectionalLight(0xffffff,2);
+l1.position.set(5,10,5);
+scene.add(l1);
+
+const l2 = new THREE.DirectionalLight(0xffffff,1.5);
+l2.position.set(-5,8,-5);
+scene.add(l2);
+
+const l3 = new THREE.DirectionalLight(0xffffff,1);
+l3.position.set(0,5,10);
+scene.add(l3);
+
+/* SOL */
+
+const floor = new THREE.Mesh(
+new THREE.PlaneGeometry(20,20),
+new THREE.MeshStandardMaterial({color:0xdddddd})
+);
+floor.rotation.x = -Math.PI/2;
+floor.position.y = -1.2;
+scene.add(floor);
+
+/* LOADER */
+
+const loader = new GLTFLoader();
+
+const dracoLoader = new DRACOLoader();
+dracoLoader.setDecoderPath("https://www.gstatic.com/draco/v1/decoders/");
+loader.setDRACOLoader(dracoLoader);
+
+let model;
+
+/* CHARGEMENT */
+
+loader.load("assemblage_complet.glb",(gltf)=>{
+
+model = gltf.scene;
+
+/* CENTRAGE */
+
+const box = new THREE.Box3().setFromObject(model);
+const center = box.getCenter(new THREE.Vector3());
+
+model.position.sub(center);
+model.position.y += 1;
+
+/* MATERIAU CUIVRE */
+
+model.traverse(o=>{
+if(o.isMesh){
+o.material = new THREE.MeshStandardMaterial({
+color:0xb87333,
+metalness:0.9,
+roughness:0.4
+});
+}
+});
+
+scene.add(model);
+
+});
+
+/* INTERACTION */
+
+const raycaster = new THREE.Raycaster();
+const mouse = new THREE.Vector2();
+
+const info = document.getElementById("info");
+
+window.addEventListener("click",(event)=>{
+
+mouse.x = (event.clientX/window.innerWidth)*2-1;
+mouse.y = -(event.clientY/window.innerHeight)*2+1;
+
+raycaster.setFromCamera(mouse,camera);
+
+const intersects = raycaster.intersectObjects(scene.children,true);
+
+if(intersects.length>0){
+
+const name = intersects[0].object.name;
+
+/* afficher info */
+
+info.style.display = "block";
+info.innerHTML = "<b>" + name + "</b>";
+
+/* ouvrir page (optionnel) */
+// window.location.href = name + ".html";
+
+}
+
+});
+
+/* ANIMATION */
+
+function animate(){
+requestAnimationFrame(animate);
+controls.update();
+renderer.render(scene,camera);
+}
+
+animate();
+
+/* RESIZE */
+
+window.addEventListener("resize",()=>{
+camera.aspect = window.innerWidth/window.innerHeight;
+camera.updateProjectionMatrix();
+renderer.setSize(window.innerWidth,window.innerHeight);
+});
+
+</script>
+
+</body>
+</html>
